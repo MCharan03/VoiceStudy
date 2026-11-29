@@ -1,15 +1,8 @@
-import { randomUUID } from 'node:crypto';
 import { Router } from 'express';
 import { MAX_QUESTIONS, aiEnabled } from '../config.js';
 import { parseBody } from '../middleware/errorHandler.js';
 import {
   evaluateSchema,
-  geminiEvaluationResponseSchema,
-  geminiEvaluationSchema,
-  geminiHintResponseSchema,
-  geminiHintSchema,
-  geminiQuestionResponseSchema,
-  geminiQuestionSchema,
   geminiReportResponseSchema,
   geminiReportSchema,
   hintSchema,
@@ -17,30 +10,29 @@ import {
   reportSchema,
   startSessionSchema,
 } from '../schemas.js';
-import { demoEvaluate, demoFirstQuestion, demoHint, demoQuestion } from '../services/demoEngine.js';
-import { demoNotice } from '../services/demoBank.js';
-import { geminiJson } from '../services/gemini.js';
 import {
   DISCIPLINE_DISCLAIMER,
   buildDemoReport,
-  computeConceptMastery,
   computeCommonMistakes,
+  computeConceptMastery,
   computeHistoryStats,
   normalizeBreakdown,
   strongConceptsFromMastery,
   topicUnderstanding,
   weakConceptsFromHistory,
 } from '../services/reportBuilder.js';
+import { demoNotice } from '../services/demoBank.js';
+import { geminiJson } from '../services/gemini.js';
+import { BASE_SYSTEM, reportPrompt } from '../services/prompts.js';
+import type { LearningReport } from '../types.js';
+import { AppError, GeminiError } from '../utils/errors.js';
 import {
-  BASE_SYSTEM,
-  evaluatePrompt,
-  firstQuestionPrompt,
-  hintPrompt,
-  nextQuestionPrompt,
-  reportPrompt,
-} from '../services/prompts.js';
-import type { Evaluation, LearningReport, Question } from '../types.js';
-import { GeminiError } from '../utils/errors.js';
+  beginSession,
+  finalizeReport,
+  requestHint,
+  requestNextQuestion,
+  submitAnswer,
+} from '../agents/orchestrator.js';
 
 export const sessionRouter = Router();
 
@@ -51,310 +43,111 @@ const fallbackNotice = (error: unknown, task: string): string => {
       : error instanceof Error
         ? error.message
         : 'Unknown error';
-  return `Gemini could not be used for ${task} (${reason.slice(0, 160)}). This response comes from DEMO MODE: deterministic sample content, not an AI assessment.`;
+  return `Gemini could not be used for ${task} (${reason.slice(
+    0,
+    160,
+  )}). This response comes from DEMO MODE: deterministic sample content, not an AI assessment.`;
 };
 
-const aiQuestionId = (targetNumber: number): string =>
-  `ai-q${targetNumber}-${randomUUID().slice(0, 8)}`;
+sessionRouter.post('/start', async (req, res, next) => {
+  try {
+    const input = parseBody(startSessionSchema, req.body);
+    const started = await beginSession(input);
 
-sessionRouter.post(
-  '/start',
-  // eslint-disable-next-line @typescript-eslint/no-misused-promises
-  async (req, res, next) => {
-    try {
-      const input = parseBody(startSessionSchema, req.body);
-      const asked = input.askedQuestionIds ?? [];
+    res.json({
+      question: started.question,
+      questionNumber: 1,
+      maxQuestions: MAX_QUESTIONS,
+      subject: input.subject,
+      topic: input.topic,
+      level: input.level,
+      language: input.language,
+      engine: started.engine,
+      demoMode: started.demoMode,
+      notice: started.notice,
+      studentId: started.studentId,
+      sessionId: started.sessionId,
+      materialId: started.materialId,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
 
-      const meta = {
-        questionNumber: 1,
-        maxQuestions: MAX_QUESTIONS,
-        subject: input.subject,
-        topic: input.topic,
-        level: input.level,
-        language: input.language,
-      };
+sessionRouter.post('/evaluate', async (req, res, next) => {
+  try {
+    const input = parseBody(evaluateSchema, req.body);
+    const result = await submitAnswer(input);
+    res.json({
+      evaluation: result.evaluation,
+      nextQuestion: result.nextQuestion,
+      engine: result.engine,
+      demoMode: result.demoMode,
+      notice: result.notice,
+      mastery: result.mastery,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
 
-      if (!aiEnabled()) {
-        res.json({
-          ...meta,
-          question: demoFirstQuestion(input, asked),
-          engine: 'demo',
-          demoMode: true,
-          notice: demoNotice(input.language),
-        });
-        return;
-      }
+sessionRouter.post('/question', async (req, res, next) => {
+  try {
+    const input = parseBody(nextQuestionSchema, req.body);
+    const result = await requestNextQuestion(input);
+    res.json({
+      question: result.question,
+      engine: result.engine,
+      demoMode: result.demoMode,
+      notice: result.notice,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
 
-      try {
-        const raw = await geminiJson<unknown>({
-          system: BASE_SYSTEM,
-          prompt: firstQuestionPrompt(input, asked),
-          schema: geminiQuestionSchema,
-          temperature: 0.5,
-        });
+sessionRouter.post('/hint', async (req, res, next) => {
+  try {
+    const input = parseBody(hintSchema, req.body);
+    const result = await requestHint(input);
+    res.json({ hint: result.output, engine: result.engine, demoMode: result.demoMode, notice: result.notice });
+  } catch (error) {
+    next(error);
+  }
+});
 
-        const parsed = geminiQuestionResponseSchema.parse(raw);
-        const question: Question = {
-          id: aiQuestionId(1),
-          text: parsed.question.trim(),
-          difficulty: parsed.difficulty,
-          conceptTags: parsed.concept_tags.slice(0, 6),
-          hint: parsed.hint?.trim() || undefined,
-        };
+sessionRouter.post('/report', async (req, res, next) => {
+  try {
+    const input = parseBody(reportSchema, req.body);
+    const stats = computeHistoryStats(input.history);
+    const mastery = computeConceptMastery(input.history);
+    const breakdown = normalizeBreakdown(input.history);
 
-        res.json({ ...meta, question, engine: 'gemini', demoMode: false });
-      } catch (error) {
-        console.error('[voicestudy] start fallback:', error);
-        res.json({
-          ...meta,
-          question: demoFirstQuestion(input, asked),
-          engine: 'demo',
-          demoMode: true,
-          notice: fallbackNotice(error, 'the first question'),
-        });
-      }
-    } catch (error) {
-      next(error);
-    }
-  },
-);
+    const baseContext = {
+      studentName: input.name,
+      subject: input.subject,
+      topic: input.topic,
+      level: input.level,
+      language: input.language,
+      history: input.history,
+      stats: { ...stats, ...breakdown },
+      mastery,
+    };
 
-sessionRouter.post(
-  '/evaluate',
-  // eslint-disable-next-line @typescript-eslint/no-misused-promises
-  async (req, res, next) => {
-    try {
-      const input = parseBody(evaluateSchema, req.body);
-      const asked = input.askedQuestionIds ?? [];
+    const demoReport = (notice: string): LearningReport => buildDemoReport({ ...baseContext, notice });
 
-      if (!aiEnabled()) {
-        const { evaluation, nextQuestion } = demoEvaluate({
-          ...input,
-          askedQuestionIds: asked,
-        });
-        res.json({
-          evaluation,
-          nextQuestion,
-          engine: 'demo',
-          demoMode: true,
-          notice: demoNotice(input.language),
-        });
-        return;
-      }
+    let report: LearningReport;
 
-      try {
-        const raw = await geminiJson<unknown>({
-          system: BASE_SYSTEM,
-          prompt: evaluatePrompt(
-            input,
-            input.question,
-            input.transcript,
-            input.history,
-            input.questionNumber,
-            asked,
-          ),
-          schema: geminiEvaluationSchema,
-          temperature: 0.3,
-          maxOutputTokens: 2600,
-        });
-
-        const parsed = geminiEvaluationResponseSchema.parse(raw);
-        const score = Math.round(Math.min(100, Math.max(0, parsed.score)));
-        const correctness: Evaluation['correctness'] =
-          score >= 75 ? 'correct' : score >= 45 ? 'partially_correct' : 'incorrect';
-
-        const evaluation: Evaluation = {
-          score,
-          correctness,
-          conceptsUnderstood: parsed.concepts_understood.map((item) => item.trim()).filter(Boolean).slice(0, 5),
-          conceptsMissing: parsed.concepts_missing.map((item) => item.trim()).filter(Boolean).slice(0, 5),
-          misconception: parsed.misconception?.trim() || null,
-          explanation: parsed.explanation.trim(),
-          nextQuestion: parsed.next_question.trim(),
-          feedback: parsed.short_encouraging_feedback.trim(),
-          clarificationNeeded: Boolean(parsed.clarification_needed),
-          clarifyQuestion: parsed.clarify_question?.trim() || null,
-          difficulty: parsed.difficulty,
-          conceptTags: parsed.concept_tags.length
-            ? parsed.concept_tags.slice(0, 6)
-            : input.question.conceptTags,
-        };
-
-        const nextQuestion: Question = {
-          id: aiQuestionId(input.questionNumber + 1),
-          text:
-            evaluation.nextQuestion ||
-            `Can you explain another part of ${input.topic} that connects to this answer?`,
-          difficulty: evaluation.difficulty,
-          conceptTags: evaluation.conceptTags,
-        };
-
-        res.json({ evaluation, nextQuestion, engine: 'gemini', demoMode: false });
-      } catch (error) {
-        console.error('[voicestudy] evaluate fallback:', error);
-        const { evaluation, nextQuestion } = demoEvaluate({
-          ...input,
-          askedQuestionIds: asked,
-        });
-        res.json({
-          evaluation,
-          nextQuestion,
-          engine: 'demo',
-          demoMode: true,
-          notice: fallbackNotice(error, 'this evaluation'),
-        });
-      }
-    } catch (error) {
-      next(error);
-    }
-  },
-);
-
-sessionRouter.post(
-  '/question',
-  // eslint-disable-next-line @typescript-eslint/no-misused-promises
-  async (req, res, next) => {
-    try {
-      const input = parseBody(nextQuestionSchema, req.body);
-      const asked = input.askedQuestionIds ?? [];
-
-      if (!aiEnabled()) {
-        res.json({
-          question: demoQuestion(
-            input,
-            input.mode,
-            input.currentDifficulty,
-            input.history,
-            asked,
-          ),
-          engine: 'demo',
-          demoMode: true,
-          notice: demoNotice(input.language),
-        });
-        return;
-      }
-
-      try {
-        const raw = await geminiJson<unknown>({
-          system: BASE_SYSTEM,
-          prompt: nextQuestionPrompt(
-            input,
-            input.mode,
-            input.currentDifficulty,
-            input.history,
-            asked,
-          ),
-          schema: geminiQuestionSchema,
-          temperature: 0.55,
-        });
-
-        const parsed = geminiQuestionResponseSchema.parse(raw);
-        const question: Question = {
-          id: aiQuestionId(input.history.length + 1),
-          text: parsed.question.trim(),
-          difficulty: parsed.difficulty,
-          conceptTags: parsed.concept_tags.slice(0, 6),
-          hint: parsed.hint?.trim() || undefined,
-        };
-
-        res.json({ question, engine: 'gemini', demoMode: false });
-      } catch (error) {
-        console.error('[voicestudy] question fallback:', error);
-        res.json({
-          question: demoQuestion(
-            input,
-            input.mode,
-            input.currentDifficulty,
-            input.history,
-            asked,
-          ),
-          engine: 'demo',
-          demoMode: true,
-          notice: fallbackNotice(error, 'the next question'),
-        });
-      }
-    } catch (error) {
-      next(error);
-    }
-  },
-);
-
-sessionRouter.post(
-  '/hint',
-  // eslint-disable-next-line @typescript-eslint/no-misused-promises
-  async (req, res, next) => {
-    try {
-      const input = parseBody(hintSchema, req.body);
-
-      if (!aiEnabled()) {
-        res.json({
-          hint: demoHint(input.subject, input.topic, input.question),
-          engine: 'demo',
-          demoMode: true,
-          notice: demoNotice(input.language),
-        });
-        return;
-      }
-
-      try {
-        const raw = await geminiJson<unknown>({
-          system: BASE_SYSTEM,
-          prompt: hintPrompt(input, input.question),
-          schema: geminiHintSchema,
-          temperature: 0.6,
-          maxOutputTokens: 512,
-        });
-        const parsed = geminiHintResponseSchema.parse(raw);
-        res.json({ hint: parsed.hint.trim(), engine: 'gemini', demoMode: false });
-      } catch (error) {
-        console.error('[voicestudy] hint fallback:', error);
-        res.json({
-          hint: demoHint(input.subject, input.topic, input.question),
-          engine: 'demo',
-          demoMode: true,
-          notice: fallbackNotice(error, 'this hint'),
-        });
-      }
-    } catch (error) {
-      next(error);
-    }
-  },
-);
-
-sessionRouter.post(
-  '/report',
-  // eslint-disable-next-line @typescript-eslint/no-misused-promises
-  async (req, res, next) => {
-    try {
-      const input = parseBody(reportSchema, req.body);
-      const stats = computeHistoryStats(input.history);
-      const mastery = computeConceptMastery(input.history);
-      const breakdown = normalizeBreakdown(input.history);
-
-      const baseContext = {
-        studentName: input.name,
-        subject: input.subject,
-        topic: input.topic,
-        level: input.level,
-        language: input.language,
-        history: input.history,
-        stats: { ...stats, ...breakdown },
-        mastery,
-      };
-
-      const demoReport = (notice: string): LearningReport =>
-        buildDemoReport({ ...baseContext, notice });
-
-      if (!aiEnabled()) {
-        const report = demoReport(demoNotice(input.language));
-        res.json({ report: { ...report, breakdown } });
-        return;
-      }
-
+    if (!aiEnabled()) {
+      report = demoReport(demoNotice(input.language));
+    } else {
       try {
         const conceptLines =
           mastery
-            .map((concept) => `  - ${concept.concept}: ${concept.score}/100 over ${concept.attempts} answer(s)`)
+            .map(
+              (concept) =>
+                `  - ${concept.concept}: ${concept.score}/100 over ${concept.attempts} answer(s)`,
+            )
             .join('\n') || '  - No concept tags were captured.';
 
         const raw = await geminiJson<unknown>({
@@ -383,7 +176,7 @@ sessionRouter.post(
           .filter(Boolean)
           .slice(0, 4);
 
-        const report: LearningReport = {
+        report = {
           generatedAt: new Date().toISOString(),
           engine: 'gemini',
           demoMode: false,
@@ -412,16 +205,30 @@ sessionRouter.post(
           encouragement: parsed.encouragement,
           disclaimer: DISCIPLINE_DISCLAIMER,
         };
-
-        res.json({ report });
       } catch (error) {
         console.error('[voicestudy] report fallback:', error);
-        const report = demoReport(fallbackNotice(error, 'this report'));
-        res.json({ report: { ...report, breakdown } });
+        report = demoReport(fallbackNotice(error, 'this report'));
       }
-    } catch (error) {
-      next(error);
     }
-  },
-);
 
+    report = { ...report, breakdown };
+
+    try {
+      report = await finalizeReport({
+        studentId: input.studentId,
+        sessionId: input.sessionId,
+        subject: input.subject,
+        topic: input.topic,
+        report,
+      });
+    } catch (error) {
+      // A legacy locally-stored session may predate server persistence. Still return its report.
+      if (!(error instanceof AppError) || error.status !== 404) throw error;
+      console.warn('[voicestudy] report not persisted:', error.message);
+    }
+
+    res.json({ report });
+  } catch (error) {
+    next(error);
+  }
+});

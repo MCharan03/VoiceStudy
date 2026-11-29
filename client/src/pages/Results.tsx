@@ -17,7 +17,15 @@ import {
 import { LANGUAGES, LEVELS, STORAGE_KEYS } from '../constants';
 import { useSpeechSynthesis } from '../hooks/useSpeechSynthesis';
 import { api, toHistoryItem } from '../services/api';
-import type { Language, LearningReport, Level, SessionConfig, StoredSession } from '../types';
+import type {
+  Attempt,
+  Language,
+  LearningReport,
+  Level,
+  MasteryLevel,
+  SessionConfig,
+  StoredSession,
+} from '../types';
 import { confidenceLabel, correctnessLabel, formatDateTime, scoreBand } from '../utils/format';
 import { readStorage, writeStorage } from '../utils/storage';
 
@@ -39,6 +47,7 @@ export function ResultsPage() {
     routeReport ?? stored?.report ? 'idle' : 'loading',
   );
   const [error, setError] = useState<string | null>(null);
+  const [remoteAttempts, setRemoteAttempts] = useState<Attempt[]>([]);
   const { speak, cancel: cancelSpeech, speaking, supported: synthesisSupported } =
     useSpeechSynthesis();
 
@@ -46,11 +55,43 @@ export function ResultsPage() {
     if (report) return;
 
     if (!stored || stored.attempts.length === 0) {
-      setStatus('error');
-      setError(
-        'No saved answers were found for this session. Start a new assessment to generate a report.',
-      );
-      return;
+      let cancelled = false;
+      setStatus('loading');
+
+      api
+        .sessionDetail(sessionId)
+        .then((detail) => {
+          if (cancelled) return;
+          if (!detail.report) {
+            setStatus('error');
+            setError('This session has not been assessed yet. Answer at least one question first.');
+            return;
+          }
+          setReport(detail.report);
+          setRemoteAttempts(
+            detail.attempts
+              .filter((item) => item.evaluation)
+              .map((item) => ({
+                id: item.question.id,
+                question: item.question,
+                transcript: item.transcript,
+                evaluation: item.evaluation as Attempt['evaluation'],
+                createdAt: detail.session.started_at,
+              })),
+          );
+          setStatus('idle');
+        })
+        .catch((caught) => {
+          if (cancelled) return;
+          setError(
+            `${messageOf(caught)} Reports are stored on this device; open this report from the dashboard on the device where it was created.`,
+          );
+          setStatus('error');
+        });
+
+      return () => {
+        cancelled = true;
+      };
     }
 
     let cancelled = false;
@@ -165,6 +206,11 @@ export function ResultsPage() {
   const languageName =
     LANGUAGES.find((item) => item.value === report.language)?.label ?? report.language;
   const answered = report.questionsAnswered;
+  const attemptsToShow = stored?.attempts ?? remoteAttempts;
+  const masteryLevels = new Map<string, MasteryLevel>(
+    (report.conceptMastery ?? []).map((item) => [item.concept, item.level]),
+  );
+  const notAssessed = (report.conceptMastery ?? []).filter((item) => item.level === 'not_started');
 
   return (
     <div className="space-y-6 py-4">
@@ -314,9 +360,25 @@ export function ResultsPage() {
                     label={`${concept.concept} mastery`}
                     tone={toneForScore(concept.score)}
                   />
-                  <p className="mt-1 text-[11px] text-ink-faint">
-                    {concept.attempts} {concept.attempts === 1 ? 'question' : 'questions'} on this
-                    concept
+                  <p className="mt-1 flex items-center gap-2 text-[11px] text-ink-faint">
+                    <span>
+                      {concept.attempts} {concept.attempts === 1 ? 'question' : 'questions'} on this
+                      concept
+                    </span>
+                    {masteryLevels.get(concept.concept) && (
+                      <Badge
+                        tone={
+                          masteryLevels.get(concept.concept) === 'strong' ||
+                          masteryLevels.get(concept.concept) === 'proficient'
+                            ? 'success'
+                            : masteryLevels.get(concept.concept) === 'developing'
+                              ? 'indigo'
+                              : 'warn'
+                        }
+                      >
+                        {masteryLevels.get(concept.concept)?.replace('_', ' ')}
+                      </Badge>
+                    )}
                   </p>
                 </li>
               ))}
@@ -324,6 +386,12 @@ export function ResultsPage() {
           ) : (
             <p className="mt-3 text-sm text-ink-faint">
               Not enough concept data was captured to break this topic down further.
+            </p>
+          )}
+          {notAssessed.length > 0 && (
+            <p className="mt-4 text-xs leading-relaxed text-ink-faint">
+              <span className="font-semibold text-ink-soft">Not assessed yet:</span>{' '}
+              {notAssessed.map((item) => item.concept).join(', ')}. Another session will cover them.
             </p>
           )}
         </section>
@@ -467,7 +535,7 @@ export function ResultsPage() {
         </div>
       </section>
 
-      {stored && stored.attempts.length > 0 && (
+      {attemptsToShow.length > 0 && (
         <section className="vs-card p-6" aria-labelledby="answers-heading">
           <h2 id="answers-heading" className="text-xl font-semibold">
             Answer-by-answer review
@@ -476,7 +544,7 @@ export function ResultsPage() {
             Useful for checking what speech recognition captured.
           </p>
           <ol className="mt-4 space-y-3">
-            {stored.attempts.map((attempt, index) => (
+            {attemptsToShow.map((attempt, index) => (
               <li key={attempt.id} className="rounded-2xl border border-indigo-100 p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-xs font-semibold uppercase tracking-wide text-ink-faint">

@@ -2,9 +2,13 @@ import { Route, Routes } from 'react-router-dom';
 import { AppShell } from './components/layout/AppShell';
 import { ButtonLink } from './components/ui/Button';
 import { AssessmentPage } from './pages/Assessment';
+import { DashboardPage } from './pages/Dashboard';
+import { HistoryPage } from './pages/History';
 import { HomePage } from './pages/Home';
 import { ResultsPage } from './pages/Results';
 import { SetupPage } from './pages/Setup';
+import { TopicPage } from './pages/Topic';
+import { TutorPage } from './pages/Tutor';
 
 function NotFoundPage() {
   return (
@@ -29,9 +33,13 @@ export default function App() {
     <AppShell>
       <Routes>
         <Route path="/" element={<HomePage />} />
+        <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/setup" element={<SetupPage />} />
         <Route path="/assess" element={<AssessmentPage />} />
         <Route path="/results/:sessionId" element={<ResultsPage />} />
+        <Route path="/topics/:topicId" element={<TopicPage />} />
+        <Route path="/tutor" element={<TutorPage />} />
+        <Route path="/history" element={<HistoryPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </AppShell>

@@ -2,7 +2,7 @@
 
 **Don't just study. Know what you understand.**
 
-VoiceStudy is a voice-first AI learning and understanding-assessment platform for students in India. A student picks a topic, answers questions **out loud**, and gets a concept-level picture of what they actually understand — not how long they studied.
+VoiceStudy is a voice-first AI learning and understanding-assessment platform for students in India. It includes a persistent student dashboard, topic-level concept mastery, a grounded voice tutor and targeted revision plans. The architecture is a central orchestrator with six specialised agents — see [ARCHITECTURE.md](ARCHITECTURE.md). A student picks a topic, answers questions **out loud**, and gets a concept-level picture of what they actually understand — not how long they studied.
 
 Any subject and any topic work: type **Physics → Projectile motion**, **Economics → Demand and supply**, **Biology → Photosynthesis**, **History → Indian independence movement**, or keep the DBMS Normalization demo. The subject field is free text with optional suggestions; nothing is limited to a preset list.
 
@@ -10,7 +10,7 @@ Any subject and any topic work: type **Physics → Projectile motion**, **Econom
 - **Backend:** Node.js + Express + TypeScript
 - **AI:** Google Gemini (server-side, structured JSON output)
 - **Voice:** Browser Web Speech API (recognition) + SpeechSynthesis (spoken responses)
-- **Persistence:** LocalStorage for session history in this MVP
+- **Persistence:** SQLite (`node:sqlite`) for students, sessions, answers, evaluations, concept mastery, assessments and revision plans; LocalStorage mirrors the active session for offline resilience
 
 ---
 
@@ -28,6 +28,9 @@ Any subject and any topic work: type **Physics → Projectile motion**, **Econom
 10. [Features implemented](#features-implemented)
 11. [Known limitations](#known-limitations)
 12. [Verification performed](#verification-performed)
+13. [Deployment](#deployment)
+
+For the multi-agent design, data model, mastery mathematics, voice pipeline and testing strategy, read **[ARCHITECTURE.md](ARCHITECTURE.md)**.
 
 ---
 
@@ -61,8 +64,8 @@ voicestudy/
 │   │   │   └── voice/           # MicButton, Waveform
 │   │   ├── constants/           # subjects, levels, languages, storage keys
 │   │   ├── hooks/               # useSpeechRecognition, useSpeechSynthesis, useHealth
-│   │   ├── pages/               # Home, Setup, Assessment, Results
-│   │   ├── services/            # typed API client
+│   │   ├── pages/               # Home, Dashboard, Setup, Assessment, Results, Topic, Tutor, History
+│   │   ├── services/            # typed API client + replaceable speech providers
 │   │   ├── types/               # shared API/domain types + Web Speech API declarations
 │   │   ├── utils/               # storage, formatting, voice-command parsing, class names
 │   │   ├── App.tsx              # routes: /, /setup, /assess, /results/:sessionId
@@ -70,21 +73,30 @@ voicestudy/
 │   │   └── main.tsx
 │   └── tsconfig.json
 ├── server/
+│   ├── data/                    # SQLite file lives here (git-ignored)
 │   ├── src/
+│   │   ├── agents/              # orchestrator + tutor/assessment/evaluation/profile/adaptive/revision
+│   │   ├── db/                  # schema, connection, repository queries, mastery updates
 │   │   ├── middleware/          # validation parsing + JSON error handler
-│   │   ├── routes/session.ts    # start / evaluate / question / hint / report
+│   │   ├── routes/              # session, learning dashboard/topic/history, tutor
 │   │   ├── services/
 │   │   │   ├── gemini.ts        # server-side Gemini REST client, structured JSON + retry
 │   │   │   ├── prompts.ts       # tutor, evaluator, hint and report prompts
 │   │   │   ├── demoEngine.ts    # deterministic rule-based demo evaluation
 │   │   │   ├── demoBank.ts      # hand-written DBMS Normalization question bank
 │   │   │   └── reportBuilder.ts # score, concept-mastery and mistake aggregation
+│   │   ├── test/                # in-memory DB setup + ephemeral API server helper
 │   │   ├── utils/errors.ts
-│   │   ├── config.ts            # env loading, port and Gemini config
+│   │   ├── app.ts               # Express app factory (security headers, CORS, rate limit)
+│   │   ├── config.ts            # env loading, port, database, Gemini config
 │   │   ├── schemas.ts           # zod request validation + Gemini response schemas
 │   │   ├── types.ts
-│   │   └── index.ts             # Express app, /api/health, static production build
+│   │   └── index.ts             # server entrypoint (database migration + listen)
 │   └── tsconfig.json
+├── e2e/journey.test.ts          # full simulated student journey
+├── ARCHITECTURE.md              # agent flow, data model, mastery math, testing strategy
+├── vitest.config.ts             # unit / integration / frontend / e2e test config
+├── Dockerfile                   # single-container production deployment
 ├── index.html
 ├── vite.config.ts               # React plugin + /api proxy to :3001
 ├── tailwind.config.js
@@ -99,7 +111,7 @@ voicestudy/
 
 ## Installation
 
-Requirements: **Node.js 20+** (tested with Node 22) and npm.
+Requirements: **Node.js 22.5+** (built-in `node:sqlite`; tested with Node 22.23) and npm.
 
 ```bash
 git clone <your-repo-url> voicestudy
@@ -122,6 +134,10 @@ Create `.env` in the project root (never commit it — it is already in `.gitign
 | `GEMINI_MODEL` | No | `gemini-2.5-flash` | Model used for questions, evaluation, hints and reports. |
 | `GEMINI_API_BASE` | No | `https://generativelanguage.googleapis.com/v1beta` | Override only if you need a proxy/mirror. |
 | `PORT` | No | `3001` | Express API port. The Vite dev server proxies `/api` here. |
+| `DATABASE_PATH` | No | `server/data/voicestudy.db` | SQLite file. Use `:memory:` in tests or a mounted volume in production. |
+| `CORS_ORIGIN` | No | `*` | Allowed origin(s), comma-separated. Set to the deployed frontend origin in production. |
+| `RATE_LIMIT_PER_MINUTE` | No | `240` | Per-IP API limit; `0` disables it. |
+| `TRUST_PROXY` | No | unset | Set to `1` behind a reverse proxy so rate limiting sees real client IPs. |
 
 Get a key from <https://aistudio.google.com/app/apikey>. The key is only read by `server/src/services/gemini.ts`; the client never sees it.
 
@@ -138,6 +154,8 @@ npm run dev:web    # frontend only (Vite)
 npm run typecheck  # TypeScript checks for client and server
 npm run build      # typecheck + production build into dist/
 npm start          # run the API and serve the built frontend from dist/
+npm test           # Vitest: unit, agent, API integration, frontend and e2e (33 tests)
+npm run test:e2e   # full simulated student journey only
 ```
 
 Open **http://127.0.0.1:5173** in development. The Vite server proxies `/api/*` to `:3001`, so the frontend and backend are genuinely connected.
@@ -167,6 +185,8 @@ The server chooses the engine per request based on `GEMINI_API_KEY`:
 
 Demo evaluations are **not** AI evaluations. They match concept groups by keyword/idea patterns and adjust score by answer length, examples and detected misconceptions. They exist so the product can be demonstrated reliably and offline.
 
+Session state is persisted server-side in SQLite. LocalStorage still caches the active session, but the dashboard, topic detail, report history and concept mastery come from the database.
+
 The demo question bank contains eight DBMS Normalization questions (purpose/redundancy/anomalies, functional dependencies, 2NF and partial dependencies, 3NF and transitive dependencies, 3NF vs BCNF, denormalization trade-offs, decomposition, lossless join/dependency preservation), plus a targeted-revision variant about update anomalies. That bank is used only when the subject/topic is genuinely database-related (`DBMS`, `database`, `SQL`, or normalization in a computing/data context).
 
 Every other subject and topic gets eight **universal question patterns** filled with the student's own subject and topic: definition and purpose, own-word explanation, step-by-step process, applied example, common mistake, comparison, limitation or edge case, and diagnosing a student who memorised without understanding. The patterns do not depend on a fixed syllabus, so demo mode works for Physics, Economics, Biology, History, Accountancy and anything else a student types.
@@ -185,7 +205,23 @@ All request bodies are JSON and validated with zod. Errors use this shape:
 { "error": { "message": "Some fields are missing or invalid.", "code": "VALIDATION_ERROR", "details": { "issues": [{ "path": "topic", "message": "String must contain at least 2 character(s)" }] } } }
 ```
 
-Status codes: `400` validation, `404` unknown API route, `500` unexpected server error. Gemini failures do **not** fail the request; they return a labelled demo fallback.
+Status codes: `400` validation, `401` missing profile id, `403` profile mismatch, `404` unknown route/session, `429` rate limited, `500` unexpected server error. Gemini failures do **not** fail the request; they return a labelled demo fallback.
+
+### New in the multi-agent build
+
+| Endpoint | Purpose |
+| --- | --- |
+| `POST /api/session/start` | Creates a persisted student/topic/session (optional `studentId`, `sessionId`, `materialText`) and returns the first question. |
+| `POST /api/session/evaluate` | Evaluates the transcript, persists answer + evaluation, updates concept mastery and returns the adaptive next question plus changed mastery. |
+| `POST /api/session/report` | Persists the assessment and a revision plan; returns `assessmentId`, `revisionId` and concept mastery levels. |
+| `POST /api/tutor/explain` | Tutor agent: grounded explanation, `usedMaterial`, `sourceExcerpt`, demo/AI flags. |
+| `GET /api/learning/dashboard` | Streak, topics, understanding, strengths/weaknesses and revision plans. Requires `x-student-id`. |
+| `GET /api/learning/topics/:id` | Concept-level mastery plus sessions for one topic. |
+| `GET /api/learning/sessions/:id` | Persisted report and answer history for one session (owner only). |
+| `GET /api/learning/history` | Recent sessions for the profile. |
+| `POST /api/learning/profile` | Update the display name for the anonymous profile. |
+
+`x-student-id` is an anonymous browser profile id, not authentication. It scopes server-side history and is documented as such in the UI.
 
 ### `GET /api/health`
 
@@ -444,7 +480,10 @@ Voice is the primary interaction, but never the only one.
 - Gemini-backed evaluation with structured JSON: score, correctness, understood/missing concepts, misconception, explanation, feedback, clarification request and adaptive next question.
 - Clarification loop: ambiguous or too-short answers are not scored as failures; the student is asked to repeat.
 - Adaptive difficulty and weak-concept targeting across questions, using prior attempts.
-- Session persistence in LocalStorage (config, attempts, report) and report regeneration on refresh.
+- Server-side persistence in SQLite: students, subjects, topics, study material, sessions, questions, answers, evaluations, concepts, concept mastery, assessments, revision sessions and agent events. LocalStorage still mirrors the active session for resilience.
+- Student dashboard (streak, topics, understanding, strengths/weaknesses, recent assessments, revision plans), topic detail page with mastery levels, study history and profile/voice settings.
+- Voice tutor page that explains aloud, quotes supplied study material and links into a spoken assessment.
+- Multi-agent pipeline with typed contracts: tutor, assessment, evaluation, profile, adaptive and revision agents behind one orchestrator.
 - Results dashboard: overall score, confidence, answer breakdown, topic-wise score, concept-level mastery bars, strengths, weaknesses, common mistakes, revision plan, answer-by-answer review, read-aloud.
 - Targeted revision session seeded from weak concepts.
 - Labelled DEMO MODE with a deterministic DBMS Normalization bank, universal question patterns for any other subject/topic, and rule-based evaluation; Gemini failure falls back to it transparently.
@@ -460,18 +499,33 @@ Voice is the primary interaction, but never the only one.
 - Speech recognition depends on the browser and usually on a network service. Mixed-language (code-switching) recognition is not supported; Hindi/Kannada accuracy varies by browser, accent and microphone. The UI does not claim perfect accuracy and always offers typing.
 - Hindi/Kannada **interface** copy remains English; questions/feedback are only translated in Gemini mode. Demo content is English.
 - The demo bank covers DBMS Normalization in depth; other subjects use eight universal question patterns with generic concept labels. Universal demo scoring is keyword/idea matching, not subject-specific understanding.
-- Sessions live in LocalStorage only: no accounts, no database, no cross-device history, and clearing browser data deletes sessions. The backend is stateless.
-- No authentication, rate limiting, or multi-tenant isolation — this is a local hackathon MVP, not a production service.
+- **Profiles are anonymous device ids, not accounts.** `x-student-id` scopes history but is not authentication; anyone using the browser can open that profile. There is no cross-device sync, login or password reset.
+- SQLite is a single-instance database. Run one server replica per database file; move to PostgreSQL/MySQL before horizontal scaling.
+- Study material supports pasted text only. PDF upload/extraction is not implemented.
+- The in-memory rate limiter resets on restart and is per process; use a shared store for multi-instance deployments.
 - Sessions default to at most **6 questions**; the report is only as reliable as that short sample (confidence is labelled accordingly).
 - TTS voice availability and quality vary; some browsers require a user gesture before speaking. If speech is unavailable, all feedback remains on screen.
-- No automated test suite. Verification was typecheck, production build, API journey tests and a scripted browser walkthrough (see below).
+- Automated tests are deterministic and do not call Gemini or a real microphone. Live model quality and actual browser speech recognition still need manual verification with a key and a device.
 
 ---
 
 ## Verification performed
 
-- `npm run typecheck` — client and server, clean.
-- `npm run build` — Vite production build succeeds.
+### Automated suite (current build)
+
+- `npm test` — **8 test files, 33 tests, all passing** in DEMO MODE with in-memory SQLite:
+  - mastery math/levels/difficulty (9), agent classification/adaptation (9), API integration (6), full e2e student journey (1), setup UI (3), assessment error state (1), results rendering (1), microphone states (3).
+- Agent tests verify correct/partial/misconception/irrelevant/clarification classification, weak-concept targeting and difficulty rise; they assert the validated agent pipeline, not string matching alone.
+- API journey verifies persisted session → evaluation → mastery row → report (`assessmentId`, `revisionId`, concept levels) → dashboard → topic → session detail → history, plus cross-profile 403/404 and material-grounded tutor.
+- E2E journey answers six questions through the real HTTP API, finishes the report, then starts a targeted revision session and confirms it appears in history.
+- `npm run typecheck` — client and server, clean (including tests).
+- `npm run build` — production Vite build succeeds (63 modules).
+- Live browser check: setup with pasted notes → typed answer → evaluation → report → dashboard (streak/sessions/strong concepts/revision plan) → tutor quoting the pasted notes. No console errors beyond React Router future-flag warnings.
+- Persistence check: the dashboard still showed earlier sessions after the API watcher restarted, confirming the SQLite file survives process reloads.
+
+### Earlier manual verification
+
+- `npm run dev` — API and Vite start; `/api/health` works directly and through the Vite proxy.
 - `npm run dev` — API and Vite start; `/api/health` works directly and through the Vite proxy.
 - API journey: DBMS Normalization start → 5–6 adaptive evaluations → hint → easier question → report → targeted revision start (with weak concepts).
 - Universal journey: **Physics → Projectile motion** start → 6 adaptive universal evaluations (difficulty rose easy → medium → hard) → hint → easier question → report → targeted revision; **Economics → Demand and supply** start/evaluate; **Biology → Photosynthesis** weak answer → report → targeted question on the missing concept; clarification still triggers on a one-word answer.
@@ -484,6 +538,25 @@ Voice is the primary interaction, but never the only one.
 - Production server: `npm run build && npm start` serves the SPA, deep links (`/results/:id`) and hashed assets with correct content types.
 
 Not tested: real microphone capture and real Gemini responses (no microphone access and no API key in the build environment). See the limitations above.
+
+---
+
+## Deployment
+
+The app is a single Node service: Express serves `/api/*` and the built SPA from `dist/`.
+
+```bash
+npm ci
+npm run build
+DATABASE_PATH=/data/voicestudy.db CORS_ORIGIN=https://your-domain.example npm start
+```
+
+- Mount the SQLite directory on a persistent volume; the default path is `server/data/voicestudy.db`.
+- Set `TRUST_PROXY=1` behind a reverse proxy and `CORS_ORIGIN` to the public origin.
+- Add `GEMINI_API_KEY` as a server secret to enable AI mode; without it the app runs clearly labelled DEMO MODE.
+- Voice input needs HTTPS (or localhost). Use the browser's Web Speech API; a cloud STT/TTS vendor can be added behind `client/src/services/speech/providers.ts` with its key held server-side.
+- A `Dockerfile` is included: `docker build -t voicestudy . && docker run -p 3001:3001 -v voicestudy-data:/app/server/data -e GEMINI_API_KEY=... voicestudy`.
+- Do not run multiple replicas against one SQLite file; use one instance or migrate to a client-server database.
 
 ---
 

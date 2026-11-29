@@ -27,6 +27,7 @@ export function SetupPage() {
   const [name, setName] = useState(initial?.name ?? '');
   const [subject, setSubject] = useState(params.get('subject') ?? initial?.subject ?? '');
   const [topic, setTopic] = useState(params.get('topic') ?? initial?.topic ?? '');
+  const [materialText, setMaterialText] = useState(initial?.materialText ?? '');
   const [level, setLevel] = useState<Level>(
     isLevel(params.get('level')) ? (params.get('level') as Level) : initial?.level ?? 'undergraduate',
   );
@@ -67,6 +68,7 @@ export function SetupPage() {
     event.preventDefault();
     const cleanSubject = subject.trim().replace(/\s+/g, ' ');
     const cleanTopic = topic.trim().replace(/\s+/g, ' ');
+    const cleanMaterial = materialText.trim();
 
     if (cleanSubject.length < 2) {
       setError('Enter the subject you are studying, for example Physics or Economics.');
@@ -85,6 +87,7 @@ export function SetupPage() {
       level,
       language,
       focusConcepts: focusConcepts.length > 0 ? focusConcepts : undefined,
+      materialText: cleanMaterial ? cleanMaterial : undefined,
     };
 
     setError(null);
@@ -191,6 +194,28 @@ export function SetupPage() {
                 motion”, “Demand and supply” or “Photosynthesis”.
               </p>
             )}
+          </div>
+
+          <div>
+            <label htmlFor="material" className="vs-label">
+              Study material <span className="font-normal text-ink-faint">(optional)</span>
+            </label>
+            <textarea
+              id="material"
+              value={materialText}
+              onChange={(event) => setMaterialText(event.target.value.slice(0, 20_000))}
+              rows={4}
+              placeholder="Paste your notes, a textbook paragraph or a summary. Questions and explanations will prefer this material."
+              aria-describedby="material-help"
+              className="vs-input min-h-[108px] resize-y"
+            />
+            <div className="mt-1.5 flex items-center justify-between gap-3 text-xs text-ink-faint">
+              <p id="material-help">
+                Pasted text only for now. If Gemini is configured it grounds questions and tutoring in
+                this material; demo mode quotes it directly.
+              </p>
+              <span>{materialText.length.toLocaleString('en-IN')} / 20,000</span>
+            </div>
           </div>
 
           <fieldset>

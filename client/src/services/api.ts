@@ -1,4 +1,5 @@
 import type {
+  DashboardData,
   EvaluateResponse,
   HealthResponse,
   HintResponse,
@@ -8,8 +9,13 @@ import type {
   NextQuestionResponse,
   Question,
   ReportResponse,
+  SessionDetailResponse,
+  SessionSummary,
   StartResponse,
+  TopicDetailResponse,
+  TutorResponse,
 } from '../types';
+import { getStudentId } from '../utils/student';
 
 export class ApiError extends Error {
   readonly status: number;
@@ -72,6 +78,14 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 const post = <T>(path: string, body: unknown): Promise<T> =>
   request<T>(path, { method: 'POST', body: JSON.stringify(body) });
 
+const studentHeaders = (): Record<string, string> => ({ 'x-student-id': getStudentId() });
+
+const studentRequest = <T>(path: string): Promise<T> =>
+  request<T>(path, { headers: studentHeaders() });
+
+const studentPost = <T>(path: string, body: unknown): Promise<T> =>
+  request<T>(path, { method: 'POST', headers: studentHeaders(), body: JSON.stringify(body) });
+
 export interface StartRequest {
   name?: string;
   subject: string;
@@ -80,10 +94,16 @@ export interface StartRequest {
   language: Language;
   focusConcepts?: string[];
   askedQuestionIds?: string[];
+  studentId?: string;
+  sessionId?: string;
+  materialText?: string;
+  materialTitle?: string;
 }
 
 export interface EvaluateRequest {
   name?: string;
+  studentId?: string;
+  sessionId?: string;
   subject: string;
   topic: string;
   level: Level;
@@ -97,6 +117,8 @@ export interface EvaluateRequest {
 }
 
 export interface NextQuestionRequest {
+  studentId?: string;
+  sessionId?: string;
   subject: string;
   topic: string;
   level: Level;
@@ -109,6 +131,8 @@ export interface NextQuestionRequest {
 }
 
 export interface HintRequest {
+  studentId?: string;
+  sessionId?: string;
   subject: string;
   topic: string;
   level: Level;
@@ -118,6 +142,8 @@ export interface HintRequest {
 
 export interface ReportRequest {
   name?: string;
+  studentId?: string;
+  sessionId?: string;
   subject: string;
   topic: string;
   level: Level;
@@ -125,8 +151,33 @@ export interface ReportRequest {
   history: HistoryItem[];
 }
 
+export interface TutorRequest {
+  subject: string;
+  topic: string;
+  level: Level;
+  language: Language;
+  question: string;
+  materialText?: string;
+}
+
 export const api = {
   health: () => request<HealthResponse>('/api/health'),
+
+  dashboard: () => studentRequest<DashboardData>('/api/learning/dashboard'),
+
+  history: (limit = 20) =>
+    studentRequest<{ sessions: SessionSummary[] }>(`/api/learning/history?limit=${limit}`),
+
+  topicDetail: (topicId: number) =>
+    studentRequest<TopicDetailResponse>(`/api/learning/topics/${topicId}`),
+
+  sessionDetail: (sessionId: string) =>
+    studentRequest<SessionDetailResponse>(`/api/learning/sessions/${encodeURIComponent(sessionId)}`),
+
+  updateProfile: (name: string) =>
+    studentPost<{ student: { id: string; name: string | null } }>('/api/learning/profile', { name }),
+
+  tutor: (body: TutorRequest) => post<TutorResponse>('/api/tutor/explain', body),
 
   start: (body: StartRequest) => post<StartResponse>('/api/session/start', body),
 

@@ -24,9 +24,20 @@ export interface HistoryItem {
   difficulty: Difficulty;
 }
 
+export type UnderstandingLevel =
+  | 'correct'
+  | 'partially_correct'
+  | 'incorrect'
+  | 'misconception'
+  | 'insufficient_information';
+export type ReasoningQuality = 'strong' | 'developing' | 'weak' | 'unclear';
+
 export interface Evaluation {
   score: number;
   correctness: Correctness;
+  understandingLevel?: UnderstandingLevel;
+  reasoningQuality?: ReasoningQuality;
+  confidence?: number;
   conceptsUnderstood: string[];
   conceptsMissing: string[];
   misconception: string | null;
@@ -80,6 +91,16 @@ export interface LearningReport {
   summary: string;
   encouragement: string;
   disclaimer: string;
+  /** Present when the report was persisted for an identified student. */
+  assessmentId?: string;
+  revisionId?: string;
+  conceptMastery?: {
+    concept: string;
+    score: number;
+    level: 'not_started' | 'weak' | 'developing' | 'proficient' | 'strong';
+    attempts: number;
+    confidence: number;
+  }[];
 }
 
 export interface SessionConfigInput {

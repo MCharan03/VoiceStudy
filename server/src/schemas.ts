@@ -7,6 +7,16 @@ export const correctnessSchema = z.enum(['correct', 'partially_correct', 'incorr
 
 const shortString = z.string().trim().min(1).max(300);
 
+/** Anonymous device profile id. Not authentication — it only scopes local history. */
+export const studentIdSchema = z
+  .string()
+  .trim()
+  .regex(/^[A-Za-z0-9_-]{8,64}$/, 'Invalid student id.');
+
+export const sessionIdSchema = z.string().trim().min(8).max(80);
+
+export const materialTextSchema = z.string().trim().max(20_000);
+
 export const historyItemSchema = z.object({
   questionText: z.string().trim().min(1).max(2000),
   transcript: z.string().trim().min(1).max(4000),
@@ -34,9 +44,15 @@ export const startSessionSchema = z.object({
   language: languageSchema,
   focusConcepts: z.array(shortString).max(8).optional(),
   askedQuestionIds: z.array(z.string().trim().max(120)).max(40).optional(),
+  studentId: studentIdSchema.optional(),
+  sessionId: sessionIdSchema.optional(),
+  materialText: materialTextSchema.optional(),
+  materialTitle: z.string().trim().max(120).optional(),
 });
 
 export const evaluateSchema = z.object({
+  studentId: studentIdSchema.optional(),
+  sessionId: sessionIdSchema.optional(),
   subject: z.string().trim().min(2).max(80),
   topic: z.string().trim().min(2).max(120),
   level: levelSchema,
@@ -50,6 +66,8 @@ export const evaluateSchema = z.object({
 });
 
 export const nextQuestionSchema = z.object({
+  studentId: studentIdSchema.optional(),
+  sessionId: sessionIdSchema.optional(),
   subject: z.string().trim().min(2).max(80),
   topic: z.string().trim().min(2).max(120),
   level: levelSchema,
@@ -62,6 +80,8 @@ export const nextQuestionSchema = z.object({
 });
 
 export const hintSchema = z.object({
+  studentId: studentIdSchema.optional(),
+  sessionId: sessionIdSchema.optional(),
   subject: z.string().trim().min(2).max(80),
   topic: z.string().trim().min(2).max(120),
   level: levelSchema,
@@ -70,6 +90,8 @@ export const hintSchema = z.object({
 });
 
 export const reportSchema = z.object({
+  studentId: studentIdSchema.optional(),
+  sessionId: sessionIdSchema.optional(),
   name: z.string().trim().max(80).optional(),
   subject: z.string().trim().min(2).max(80),
   topic: z.string().trim().min(2).max(120),
@@ -78,6 +100,21 @@ export const reportSchema = z.object({
   history: z.array(historyItemSchema).min(1, 'A report needs at least one evaluated answer.').max(30),
 });
 
+export const profileUpdateSchema = z.object({
+  name: z.string().trim().min(1).max(80).optional(),
+});
+
+export const tutorSchema = z.object({
+  studentId: studentIdSchema.optional(),
+  subject: z.string().trim().min(2).max(80),
+  topic: z.string().trim().min(2).max(120),
+  level: levelSchema,
+  language: languageSchema,
+  question: z.string().trim().min(3, 'Ask a question first.').max(1000),
+  materialText: materialTextSchema.optional(),
+});
+
+export type TutorInputBody = z.infer<typeof tutorSchema>;
 export type StartSessionInput = z.infer<typeof startSessionSchema>;
 export type EvaluateInput = z.infer<typeof evaluateSchema>;
 export type NextQuestionInput = z.infer<typeof nextQuestionSchema>;

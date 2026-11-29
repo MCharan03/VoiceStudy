@@ -37,6 +37,7 @@ import type {
 } from '../types';
 import { parseVoiceCommand, type VoiceCommand } from '../utils/speechCommands';
 import { readStorage, writeStorage } from '../utils/storage';
+import { getStudentId } from '../utils/student';
 
 type Phase = 'booting' | 'answering' | 'evaluating' | 'reviewing' | 'finishing' | 'error';
 
@@ -206,6 +207,9 @@ export function AssessmentPage() {
         level: config.level,
         language: config.language,
         focusConcepts: config.focusConcepts,
+        studentId: getStudentId(),
+        sessionId,
+        materialText: config.materialText,
       });
       setQuestion(response.question);
       setMaxQuestions(response.maxQuestions);
@@ -235,6 +239,8 @@ export function AssessmentPage() {
 
       try {
         const response = await api.nextQuestion({
+          studentId: getStudentId(),
+          sessionId,
           subject: config.subject,
           topic: config.topic,
           level: config.level,
@@ -270,6 +276,8 @@ export function AssessmentPage() {
 
     try {
       const response = await api.hint({
+        studentId: getStudentId(),
+        sessionId,
         subject: config.subject,
         topic: config.topic,
         level: config.level,
@@ -306,6 +314,8 @@ export function AssessmentPage() {
     try {
       const response = await api.evaluate({
         name: config.name,
+        studentId: getStudentId(),
+        sessionId,
         subject: config.subject,
         topic: config.topic,
         level: config.level,
@@ -418,6 +428,8 @@ export function AssessmentPage() {
     try {
       const response = await api.report({
         name: config.name,
+        studentId: getStudentId(),
+        sessionId,
         subject: config.subject,
         topic: config.topic,
         level: config.level,

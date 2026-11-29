@@ -68,6 +68,9 @@ export function HomePage() {
             <ButtonLink to="/setup" size="lg" icon={<MicIcon className="h-5 w-5" />}>
               Start learning
             </ButtonLink>
+            <ButtonLink to="/dashboard" size="lg" variant="secondary">
+              Your dashboard
+            </ButtonLink>
             <a href="#how-it-works" className={buttonClasses({ variant: 'secondary', size: 'lg' })}>
               <ArrowRightIcon className="h-4 w-4" />
               See how it works
@@ -286,6 +289,9 @@ export function HomePage() {
         <div className="relative mt-6 flex flex-wrap justify-center gap-3">
           <ButtonLink to="/setup" size="lg" icon={<MicIcon className="h-5 w-5" />}>
             Start learning
+          </ButtonLink>
+          <ButtonLink to="/dashboard" size="lg" variant="secondary">
+            View dashboard
           </ButtonLink>
           <ButtonLink to={sampleHref} size="lg" variant="secondary">
             Try DBMS Normalization

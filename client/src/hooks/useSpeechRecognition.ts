@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { sttProvider } from '../services/speech/providers';
 
 export interface UseSpeechRecognitionOptions {
   lang: string;
@@ -18,29 +19,9 @@ export interface UseSpeechRecognitionResult {
   clearError: () => void;
 }
 
-export const isSpeechRecognitionSupported = (): boolean =>
-  typeof window !== 'undefined' &&
-  Boolean(window.SpeechRecognition ?? window.webkitSpeechRecognition);
+export const isSpeechRecognitionSupported = (): boolean => sttProvider.isSupported();
 
-const mapSpeechError = (code: string): string => {
-  switch (code) {
-    case 'not-allowed':
-    case 'service-not-allowed':
-      return 'Microphone access was blocked. Allow microphone permission in your browser, then try again — or type your answer below.';
-    case 'no-speech':
-      return 'I did not hear anything. Move closer to the microphone and try again, or type your answer.';
-    case 'audio-capture':
-      return 'No microphone was found on this device. You can type your answer instead.';
-    case 'network':
-      return 'The speech recognition service could not be reached. Check your connection, or type your answer.';
-    case 'language-not-supported':
-      return 'This browser cannot recognise the selected language. Try English, or type your answer.';
-    case 'aborted':
-      return '';
-    default:
-      return `Speech recognition stopped unexpectedly (${code}). Try again or type your answer.`;
-  }
-};
+const mapSpeechError = (code: string): string => sttProvider.mapError(code);
 
 export function useSpeechRecognition({
   lang,
@@ -103,10 +84,8 @@ export function useSpeechRecognition({
       /* ignore */
     }
 
-    const RecognitionCtor = window.SpeechRecognition ?? window.webkitSpeechRecognition;
-    if (!RecognitionCtor) return;
-
-    const recognition = new RecognitionCtor();
+    const recognition = sttProvider.create();
+    if (!recognition) return;
     recognition.lang = langRef.current;
     recognition.continuous = true;
     recognition.interimResults = true;

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { ttsProvider } from '../services/speech/providers';
 
 export interface SpeakOptions {
   lang?: string;
@@ -6,21 +7,8 @@ export interface SpeakOptions {
   onEnd?: () => void;
 }
 
-const pickVoice = (voices: SpeechSynthesisVoice[], lang: string): SpeechSynthesisVoice | undefined => {
-  const normalized = lang.toLowerCase().replace('_', '-');
-  const prefix = normalized.split('-')[0];
-
-  return (
-    voices.find((voice) => voice.lang.toLowerCase().replace('_', '-') === normalized) ??
-    voices.find((voice) => voice.lang.toLowerCase().startsWith(prefix)) ??
-    undefined
-  );
-};
-
 export function useSpeechSynthesis() {
-  const [supported] = useState(
-    () => typeof window !== 'undefined' && 'speechSynthesis' in window,
-  );
+  const [supported] = useState(() => ttsProvider.isSupported());
   const [speaking, setSpeaking] = useState(false);
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const onEndRef = useRef<(() => void) | undefined>(undefined);
@@ -28,7 +16,7 @@ export function useSpeechSynthesis() {
   useEffect(() => {
     if (!supported) return;
 
-    const loadVoices = () => setVoices(window.speechSynthesis.getVoices());
+    const loadVoices = () => setVoices(ttsProvider.getVoices());
     loadVoices();
     window.speechSynthesis.addEventListener('voiceschanged', loadVoices);
 
@@ -38,11 +26,10 @@ export function useSpeechSynthesis() {
   }, [supported]);
 
   const cancel = useCallback(() => {
-    if (!supported) return;
     onEndRef.current = undefined;
-    window.speechSynthesis.cancel();
+    ttsProvider.cancel();
     setSpeaking(false);
-  }, [supported]);
+  }, []);
 
   const speak = useCallback(
     (text: string, options: SpeakOptions = {}) => {
@@ -51,37 +38,25 @@ export function useSpeechSynthesis() {
         return;
       }
 
-      const synth = window.speechSynthesis;
-      synth.cancel();
-      if (synth.paused) synth.resume();
-
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = options.lang ?? 'en-IN';
-      utterance.rate = options.rate ?? 0.97;
-      utterance.pitch = 1;
-
-      const voice = pickVoice(synth.getVoices(), utterance.lang);
-      if (voice) utterance.voice = voice;
-
+      ttsProvider.cancel();
       onEndRef.current = options.onEnd;
-
-      const finish = () => {
-        setSpeaking(false);
-        const callback = onEndRef.current;
-        onEndRef.current = undefined;
-        callback?.();
-      };
-
-      utterance.onend = finish;
-      utterance.onerror = finish;
-
       setSpeaking(true);
-      synth.speak(utterance);
+
+      ttsProvider.speak(text, {
+        lang: options.lang ?? 'en-IN',
+        rate: options.rate,
+        onEnd: () => {
+          setSpeaking(false);
+          const callback = onEndRef.current;
+          onEndRef.current = undefined;
+          callback?.();
+        },
+      });
     },
     [supported],
   );
 
-  useEffect(() => () => window.speechSynthesis?.cancel(), []);
+  useEffect(() => () => ttsProvider.cancel(), []);
 
   return { supported, speaking, voices, speak, cancel };
 }

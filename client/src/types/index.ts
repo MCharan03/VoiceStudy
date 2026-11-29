@@ -27,6 +27,14 @@ export interface HistoryItem {
 export interface Evaluation {
   score: number;
   correctness: Correctness;
+  understandingLevel?:
+    | 'correct'
+    | 'partially_correct'
+    | 'incorrect'
+    | 'misconception'
+    | 'insufficient_information';
+  reasoningQuality?: 'strong' | 'developing' | 'weak' | 'unclear';
+  confidence?: number;
   conceptsUnderstood: string[];
   conceptsMissing: string[];
   misconception: string | null;
@@ -46,6 +54,8 @@ export interface SessionConfig {
   level: Level;
   language: Language;
   focusConcepts?: string[];
+  materialText?: string;
+  materialTitle?: string;
 }
 
 export interface Attempt {
@@ -97,6 +107,19 @@ export interface LearningReport {
   summary: string;
   encouragement: string;
   disclaimer: string;
+  assessmentId?: string;
+  revisionId?: string;
+  conceptMastery?: ConceptMasteryLevel[];
+}
+
+export type MasteryLevel = 'not_started' | 'weak' | 'developing' | 'proficient' | 'strong';
+
+export interface ConceptMasteryLevel {
+  concept: string;
+  score: number;
+  level: MasteryLevel;
+  attempts: number;
+  confidence: number;
 }
 
 export interface StartResponse {
@@ -110,6 +133,9 @@ export interface StartResponse {
   engine: Engine;
   demoMode: boolean;
   notice?: string;
+  studentId: string;
+  sessionId: string;
+  materialId: string | null;
 }
 
 export interface EvaluateResponse {
@@ -144,7 +170,108 @@ export interface HealthResponse {
   demoMode: boolean;
   model: string | null;
   message: string;
+  database?: string;
   timestamp: string;
+}
+
+export interface SessionSummary {
+  id: string;
+  topic_id: number;
+  subject: string;
+  topic: string;
+  level: string;
+  language: string;
+  status: string;
+  started_at: string;
+  ended_at: string | null;
+  overall_score: number | null;
+  questions_answered: number;
+}
+
+export interface DashboardData {
+  student: { id: string; name: string | null };
+  stats: {
+    sessions: number;
+    topicsStudied: number;
+    assessments: number;
+    averageUnderstanding: number;
+    streakDays: number;
+  };
+  recentSessions: SessionSummary[];
+  strongConcepts: {
+    name: string;
+    score: number;
+    level: string;
+    attempts: number;
+    topic_id: number;
+    topic: string;
+    subject: string;
+  }[];
+  weakConcepts: {
+    name: string;
+    score: number;
+    level: string;
+    attempts: number;
+    topic_id: number;
+    topic: string;
+    subject: string;
+  }[];
+  revisions: {
+    id: string;
+    topic_id: number;
+    subject: string;
+    topic: string;
+    concepts: string[];
+    created_at: string;
+    status: string;
+  }[];
+}
+
+export interface TopicDetailResponse {
+  topic: { id: number; subject: string; topic: string };
+  mastery: {
+    concept_id: number;
+    name: string;
+    score: number;
+    level: MasteryLevel;
+    attempts: number;
+    correct_count: number;
+    partial_count: number;
+    incorrect_count: number;
+    misconceptions: number;
+    confidence: number;
+    last_score: number | null;
+    updated_at: string | null;
+  }[];
+  sessions: SessionSummary[];
+}
+
+export interface SessionDetailResponse {
+  session: {
+    id: string;
+    subject: string;
+    topic: string;
+    level: string;
+    language: string;
+    status: string;
+    started_at: string;
+    ended_at: string | null;
+  };
+  report: LearningReport | null;
+  attempts: {
+    question: Question;
+    transcript: string;
+    evaluation: Evaluation | null;
+  }[];
+}
+
+export interface TutorResponse {
+  answer: string;
+  usedMaterial: boolean;
+  sourceExcerpt: string | null;
+  engine: Engine;
+  demoMode: boolean;
+  notice?: string;
 }
 
 export interface StoredSession {

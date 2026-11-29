@@ -31,12 +31,30 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <header className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-4 py-5 sm:px-6 lg:px-8">
         <Logo />
-        <nav aria-label="Primary" className="flex items-center gap-2 sm:gap-4">
+        <nav aria-label="Primary" className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-3">
           <Link
             to="/"
             className="hidden rounded-full px-3 py-2 text-sm font-medium text-ink-soft hover:bg-white/70 hover:text-indigo-800 sm:inline-flex"
           >
             Home
+          </Link>
+          <Link
+            to="/dashboard"
+            className="inline-flex rounded-full px-3 py-2 text-sm font-medium text-ink-soft hover:bg-white/70 hover:text-indigo-800"
+          >
+            Dashboard
+          </Link>
+          <Link
+            to="/tutor"
+            className="inline-flex rounded-full px-3 py-2 text-sm font-medium text-ink-soft hover:bg-white/70 hover:text-indigo-800"
+          >
+            Tutor
+          </Link>
+          <Link
+            to="/history"
+            className="hidden rounded-full px-3 py-2 text-sm font-medium text-ink-soft hover:bg-white/70 hover:text-indigo-800 md:inline-flex"
+          >
+            History
           </Link>
           <Link
             to="/setup"
