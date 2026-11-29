@@ -25,7 +25,7 @@ export function SetupPage() {
   const initial = routeState?.config ?? stored;
 
   const [name, setName] = useState(initial?.name ?? '');
-  const [subject, setSubject] = useState(params.get('subject') ?? initial?.subject ?? SUBJECTS[0].value);
+  const [subject, setSubject] = useState(params.get('subject') ?? initial?.subject ?? '');
   const [topic, setTopic] = useState(params.get('topic') ?? initial?.topic ?? '');
   const [level, setLevel] = useState<Level>(
     isLevel(params.get('level')) ? (params.get('level') as Level) : initial?.level ?? 'undergraduate',
@@ -39,6 +39,8 @@ export function SetupPage() {
     if (routeState?.focusConcepts?.length) return routeState.focusConcepts;
     return initial?.focusConcepts ?? [];
   });
+  // Focus concepts belong to the subject that produced the report; changing subject drops them.
+  const [focusSubject] = useState(() => (initial?.subject ?? '').trim().toLowerCase());
   const [error, setError] = useState<string | null>(null);
 
   const recognitionSupported = useMemo(isSpeechRecognitionSupported, []);
@@ -47,25 +49,38 @@ export function SetupPage() {
     [],
   );
 
-  const selectedSubject = SUBJECTS.find((item) => item.value === subject) ?? SUBJECTS[0];
+  const selectedSubject = SUBJECTS.find(
+    (item) => item.value.toLowerCase() === subject.trim().toLowerCase(),
+  );
 
   const handleSubjectChange = (value: string) => {
     setSubject(value);
-    setTopic('');
+    if (
+      focusConcepts.length > 0 &&
+      value.trim().toLowerCase() !== focusSubject
+    ) {
+      setFocusConcepts([]);
+    }
   };
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const cleanSubject = subject.trim().replace(/\s+/g, ' ');
     const cleanTopic = topic.trim().replace(/\s+/g, ' ');
 
+    if (cleanSubject.length < 2) {
+      setError('Enter the subject you are studying, for example Physics or Economics.');
+      return;
+    }
+
     if (cleanTopic.length < 2) {
-      setError('Enter the topic you studied, for example "Normalization".');
+      setError('Enter the topic you studied, for example "Projectile motion" or "Demand and supply".');
       return;
     }
 
     const config: SessionConfig = {
       name: name.trim() || undefined,
-      subject,
+      subject: cleanSubject,
       topic: cleanTopic,
       level,
       language,
@@ -111,18 +126,27 @@ export function SetupPage() {
             <label htmlFor="subject" className="vs-label">
               Subject
             </label>
-            <select
+            <input
               id="subject"
+              type="text"
               value={subject}
               onChange={(event) => handleSubjectChange(event.target.value)}
+              maxLength={80}
+              placeholder="e.g. Physics, Economics, Database Management Systems"
+              list="subject-suggestions"
+              autoComplete="off"
+              aria-describedby="subject-help"
               className="vs-input"
-            >
+            />
+            <datalist id="subject-suggestions">
               {SUBJECTS.map((item) => (
-                <option key={item.value} value={item.value}>
-                  {item.label}
-                </option>
+                <option key={item.value} value={item.value} />
               ))}
-            </select>
+            </datalist>
+            <p id="subject-help" className="mt-1.5 text-xs text-ink-faint">
+              Type any subject you study — VoiceStudy adapts to it. The suggestion list is only a
+              shortcut.
+            </p>
           </div>
 
           <div>
@@ -135,31 +159,38 @@ export function SetupPage() {
               value={topic}
               onChange={(event) => setTopic(event.target.value)}
               maxLength={120}
-              placeholder="e.g. Normalization"
+              placeholder="e.g. Projectile motion, Demand and supply, Normalization"
               aria-describedby="topic-help"
               className="vs-input"
               autoComplete="off"
             />
             <p id="topic-help" className="mt-1.5 text-xs text-ink-faint">
-              Be specific: “Normalization” works better than “DBMS”.
+              Be specific: “Projectile motion” works better than “Physics”.
             </p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {selectedSubject.topics.map((item) => (
-                <button
-                  key={item}
-                  type="button"
-                  onClick={() => setTopic(item)}
-                  className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
-                    topic === item
-                      ? 'border-indigo-400 bg-indigo-600 text-white'
-                      : 'border-indigo-100 bg-indigo-50/70 text-indigo-700 hover:border-indigo-300'
-                  }`}
-                  aria-pressed={topic === item}
-                >
-                  {item}
-                </button>
-              ))}
-            </div>
+            {selectedSubject ? (
+              <div className="mt-3 flex flex-wrap gap-2">
+                {selectedSubject.topics.map((item) => (
+                  <button
+                    key={item}
+                    type="button"
+                    onClick={() => setTopic(item)}
+                    className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                      topic === item
+                        ? 'border-indigo-400 bg-indigo-600 text-white'
+                        : 'border-indigo-100 bg-indigo-50/70 text-indigo-700 hover:border-indigo-300'
+                    }`}
+                    aria-pressed={topic === item}
+                  >
+                    {item}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <p className="mt-3 rounded-xl bg-indigo-50/60 px-3 py-2 text-xs leading-relaxed text-indigo-800">
+                Any subject and any topic work. Type what you studied — for example “Projectile
+                motion”, “Demand and supply” or “Photosynthesis”.
+              </p>
+            )}
           </div>
 
           <fieldset>

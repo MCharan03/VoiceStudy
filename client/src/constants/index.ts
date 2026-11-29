@@ -53,6 +53,66 @@ export const SUBJECTS: { value: string; label: string; topics: string[] }[] = [
     label: 'Mathematics',
     topics: ['Probability', 'Matrices', 'Integration'],
   },
+  {
+    value: 'Physics',
+    label: 'Physics',
+    topics: ['Projectile motion', "Newton's laws", 'Electric circuits'],
+  },
+  {
+    value: 'Chemistry',
+    label: 'Chemistry',
+    topics: ['Chemical bonding', 'Acids and bases', 'Periodic trends'],
+  },
+  {
+    value: 'Biology',
+    label: 'Biology',
+    topics: ['Photosynthesis', 'Cell division', 'Human digestion'],
+  },
+  {
+    value: 'Economics',
+    label: 'Economics',
+    topics: ['Demand and supply', 'Inflation', 'Market structures'],
+  },
+  {
+    value: 'History',
+    label: 'History',
+    topics: ['Indian independence movement', 'World War II', 'Industrial revolution'],
+  },
+  {
+    value: 'Geography',
+    label: 'Geography',
+    topics: ['Monsoon', 'Plate tectonics', 'Population distribution'],
+  },
+  {
+    value: 'Business Studies',
+    label: 'Business Studies',
+    topics: ['Marketing mix', 'Forms of business organisation'],
+  },
+  {
+    value: 'Accountancy',
+    label: 'Accountancy',
+    topics: ['Journal entries', 'Depreciation', 'Balance sheet'],
+  },
+  {
+    value: 'English Literature',
+    label: 'English Literature',
+    topics: ['Character analysis', 'Poetic devices', 'Themes and context'],
+  },
+  {
+    value: 'Psychology',
+    label: 'Psychology',
+    topics: ['Classical conditioning', 'Memory', 'Personality theories'],
+  },
+  {
+    value: 'Political Science',
+    label: 'Political Science',
+    topics: ['Federalism', 'Fundamental rights', 'Electoral systems'],
+  },
+  {
+    value: 'Statistics',
+    label: 'Statistics',
+    topics: ['Normal distribution', 'Hypothesis testing', 'Correlation'],
+  },
 ];
 
 export const DIFFICULTY_LABELS: Record<Difficulty, string> = {

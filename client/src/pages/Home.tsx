@@ -60,8 +60,8 @@ export function HomePage() {
 
           <p className="mt-5 max-w-xl text-base leading-relaxed text-ink-soft sm:text-lg">
             VoiceStudy is an AI tutor that asks you to explain your topic out loud, then tells you
-            what you actually understood — concept by concept. Built for students in India, in
-            English, Hindi or Kannada.
+            what you actually understood — concept by concept. Any subject, any topic: physics,
+            economics, DBMS or history. Built for students in India, in English, Hindi or Kannada.
           </p>
 
           <div className="mt-7 flex flex-wrap items-center gap-3">
@@ -75,7 +75,7 @@ export function HomePage() {
           </div>
 
           <ul className="mt-7 flex flex-wrap gap-x-5 gap-y-2 text-sm text-ink-soft">
-            {['No sign-up needed', 'Speak or type', 'Screen-reader friendly'].map((item) => (
+            {['Any subject or topic', 'No sign-up needed', 'Speak or type', 'Screen-reader friendly'].map((item) => (
               <li key={item} className="flex items-center gap-1.5">
                 <CheckIcon className="h-4 w-4 text-emerald-600" />
                 {item}

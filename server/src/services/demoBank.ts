@@ -311,42 +311,210 @@ const DBMS_NORMALIZATION_BANK: DemoQuestion[] = [
   },
 ];
 
-const GENERIC_TEMPLATES: Omit<DemoQuestion, 'id' | 'text'>[] = [
+/**
+ * Subject-agnostic question patterns used in DEMO MODE for any typed topic.
+ * Placeholders are filled with the student's subject and topic, so demo mode is
+ * not limited to the hand-written DBMS bank.
+ */
+const UNIVERSAL_TEMPLATES: Omit<DemoQuestion, 'id'>[] = [
   {
     difficulty: 'easy',
-    conceptTags: ['Core definition', 'Purpose'],
+    conceptTags: ['Definition', 'Purpose', 'Example'],
+    text: 'In your own words, what is {topic}, and why does it matter in {subject}?',
     explanation:
-      'A strong answer names the idea, says what it is for, and gives one concrete example from your syllabus.',
+      'A strong answer defines {topic} in your own words, explains what it is used for, and gives one concrete example.',
     hints: [
-      'Start with one sentence defining the idea, then give an example.',
-      'Say what would go wrong if this idea did not exist.',
+      'Start with a one-sentence definition in your own words.',
+      'Say what would go wrong without {topic}.',
     ],
     keyConcepts: [
-      { label: 'a clear definition', keywords: ['is', 'means', 'defined', 'refers to', 'basically'] },
-      { label: 'the purpose or benefit', keywords: ['because', 'so that', 'used for', 'helps', 'purpose', 'advantage'] },
-      { label: 'a concrete example', keywords: ['example', 'suppose', 'consider', 'for instance'] },
+      {
+        label: 'defines it in your own words',
+        keywords: ['means', 'refers to', 'defined as', 'describes', 'basically', 'in simple terms', 'stands for', 'is a', 'is an', 'is when'],
+      },
+      {
+        label: 'explains why it matters',
+        keywords: ['because', 'so that', 'used for', 'helps', 'purpose', 'important', 'allows', 'enables', 'prevents', 'benefit', 'useful', 'needed'],
+      },
+      {
+        label: 'gives an example',
+        keywords: ['example', 'for instance', 'such as', 'suppose', 'consider', 'imagine', 'e.g'],
+      },
+    ],
+  },
+  {
+    difficulty: 'easy',
+    conceptTags: ['Own-word explanation', 'Key idea', 'Example'],
+    text: 'Explain {topic} in two or three sentences, as if you were teaching a friend — without repeating a textbook definition.',
+    explanation:
+      'A good explanation of {topic} uses your own words, captures the central idea, and adds an analogy or example.',
+    hints: [
+      'Explain it to a friend who has never studied {topic}.',
+      'Use an analogy from everyday life.',
+    ],
+    keyConcepts: [
+      {
+        label: 'explains it in their own words',
+        keywords: ['basically', 'simply', 'in my own words', 'think of', 'imagine', 'kind of', 'like a', 'similar to', 'in other words', 'means'],
+      },
+      {
+        label: 'captures the key idea',
+        keywords: ['core', 'main idea', 'key', 'essential', 'central', 'important', 'idea'],
+      },
+      {
+        label: 'uses an analogy or example',
+        keywords: ['example', 'like', 'similar to', 'imagine', 'such as', 'analogy', 'compare'],
+      },
     ],
   },
   {
     difficulty: 'medium',
-    conceptTags: ['Reasoning', 'Application'],
+    conceptTags: ['Process', 'Reasoning', 'Application'],
+    text: 'Walk me through how {topic} works, step by step.',
     explanation:
-      'Explain the steps or trade-offs in order, then apply them to a small case so the reasoning is visible.',
-    hints: ['Walk through it step by step.', 'Use a small case with real values.'],
+      'Walk through the steps of {topic} in order, explain why each step happens, then apply it to a small case.',
+    hints: [
+      'Break {topic} into three or four steps.',
+      'Say why each step is needed, not just what it is.',
+    ],
     keyConcepts: [
-      { label: 'step-by-step reasoning', keywords: ['first', 'then', 'next', 'finally', 'step', 'because'] },
-      { label: 'applies it to a case', keywords: ['example', 'suppose', 'if we', 'case', 'scenario'] },
+      {
+        label: 'describes the steps in order',
+        keywords: ['first', 'then', 'next', 'after', 'finally', 'step', 'starts', 'followed', 'leads to', 'results in', 'process'],
+      },
+      {
+        label: 'explains why each step happens',
+        keywords: ['because', 'since', 'therefore', 'which means', 'so that', 'reason', 'due to'],
+      },
+      {
+        label: 'applies it to a case',
+        keywords: ['example', 'suppose', 'consider', 'for instance', 'in practice', 'case', 'scenario', 'imagine'],
+      },
+    ],
+  },
+  {
+    difficulty: 'medium',
+    conceptTags: ['Application', 'Reasoning'],
+    text: 'Give one real-world or exam-style example where {topic} matters in {subject}, and explain what happens in that example.',
+    explanation:
+      'A strong answer picks a specific example, explains what happens in it, and links it back to {topic}.',
+    hints: [
+      'Pick a small case with real values or a real situation.',
+      'Say what changes because of {topic}.',
+    ],
+    keyConcepts: [
+      {
+        label: 'picks a specific example',
+        keywords: ['example', 'suppose', 'consider', 'case', 'scenario', 'for instance', 'imagine', 'such as'],
+      },
+      {
+        label: 'explains what happens in it',
+        keywords: ['happens', 'leads', 'results', 'would', 'then', 'therefore', 'because'],
+      },
+      {
+        label: 'links it back to the concept',
+        keywords: ['which is', 'this shows', 'that means', 'in this case', 'therefore', 'because'],
+      },
+    ],
+  },
+  {
+    difficulty: 'medium',
+    conceptTags: ['Common mistakes', 'Correction'],
+    text: 'What is a common mistake students make with {topic}, and how would you avoid it?',
+    explanation:
+      'Name a real misconception about {topic}, explain why it is wrong, and state the correct approach.',
+    hints: [
+      'Think about what students usually mix up with {topic}.',
+      'Say the correct version in one sentence.',
+    ],
+    keyConcepts: [
+      {
+        label: 'names a real mistake',
+        keywords: ['mistake', 'confuse', 'wrong', 'misconception', 'often think', 'students think', 'common error', 'mix up', 'trap'],
+      },
+      {
+        label: 'explains why it is wrong',
+        keywords: ['because', 'actually', 'instead', 'but', 'not', 'correct', 'should'],
+      },
+      {
+        label: 'gives the correct approach',
+        keywords: ['should', 'instead', 'better', 'correct', 'right way', 'make sure', 'check', 'avoid'],
+      },
+    ],
+  },
+  {
+    difficulty: 'medium',
+    conceptTags: ['Comparison', 'Key difference', 'Use case'],
+    text: 'Name another idea from {subject} that is often confused with {topic}, and explain the key difference.',
+    explanation:
+      'Compare {topic} with a related idea, state the key difference clearly, and say when each is used.',
+    hints: [
+      'Pick a neighbouring topic you have studied.',
+      'Use “whereas” or “unlike” to state the difference.',
+    ],
+    keyConcepts: [
+      {
+        label: 'names a related idea',
+        keywords: ['compare', 'similar', 'related', 'other', 'versus', 'vs', 'both', 'like'],
+      },
+      {
+        label: 'explains the key difference',
+        keywords: ['difference', 'whereas', 'while', 'unlike', 'instead', 'but', 'key', 'distinguish'],
+      },
+      {
+        label: 'says when each is used',
+        keywords: ['when', 'use', 'used', 'best', 'suitable', 'case', 'purpose', 'depends'],
+      },
     ],
   },
   {
     difficulty: 'hard',
-    conceptTags: ['Trade-offs', 'Edge cases'],
+    conceptTags: ['Limitations', 'Edge cases'],
+    text: 'What is a limitation or edge case of {topic}, and how does it change the usual answer?',
     explanation:
-      'The best answers compare alternatives, name a limitation, and say when the choice would change.',
-    hints: ['Compare two approaches and say when each wins.', 'Mention one limitation.'],
+      'A strong answer names a limitation or edge case of {topic}, explains the consequence, and says what to do instead.',
+    hints: [
+      'Think about when the usual rule for {topic} stops working.',
+      'Name the assumption behind it.',
+    ],
     keyConcepts: [
-      { label: 'compares alternatives', keywords: ['compare', 'instead', 'whereas', 'better', 'trade', 'versus', 'but'] },
-      { label: 'names a limitation', keywords: ['limit', 'drawback', 'problem', 'fails', 'cannot', 'expensive', 'risk'] },
+      {
+        label: 'names a limitation or edge case',
+        keywords: ['limitation', 'drawback', 'problem', 'fails', 'cannot', 'edge case', 'exception', 'assumption', 'trade-off', 'tradeoff', 'risk', 'only'],
+      },
+      {
+        label: 'explains the consequence',
+        keywords: ['because', 'means', 'changes', 'affects', 'fails', 'unless', 'therefore', 'so'],
+      },
+      {
+        label: 'says what to do instead',
+        keywords: ['should', 'instead', 'handle', 'fallback', 'alternative', 'check', 'when'],
+      },
+    ],
+  },
+  {
+    difficulty: 'hard',
+    conceptTags: ['Reasoning', 'Application', 'Depth'],
+    text: 'A student says they understand {topic} but cannot solve a new problem in {subject}. What would you check, and what would you tell them?',
+    explanation:
+      'Diagnose whether the student memorised {topic} without understanding it, then suggest a concrete way to practise applying it.',
+    hints: [
+      'Think about the difference between recognising {topic} and applying it.',
+      'Suggest one concrete practice step.',
+    ],
+    keyConcepts: [
+      {
+        label: 'diagnoses the gap',
+        keywords: ['check', 'ask', 'test', 'example', 'apply', 'problem', 'understand', 'memorise', 'memorize', 'rote'],
+      },
+      {
+        label: 'suggests a concrete step',
+        keywords: ['should', 'try', 'practise', 'practice', 'start', 'break', 'work through', 'solve'],
+      },
+      {
+        label: 'explains the reasoning',
+        keywords: ['because', 'so that', 'which means', 'reason', 'therefore'],
+      },
     ],
   },
 ];
@@ -360,21 +528,35 @@ export const demoNotice = (language?: string): string =>
     ? `${DEMO_BASE_NOTICE} Demo sample questions are in English. Add GEMINI_API_KEY for questions and feedback in your selected language.`
     : DEMO_BASE_NOTICE;
 
-export const isNormalizationTopic = (subject: string, topic: string): boolean =>
-  /normaliz|normal form|\bdbms\b|database/i.test(`${subject} ${topic}`);
+/**
+ * Only route to the hand-written normalization bank when the subject/topic really is
+ * database work. "Normalization" also appears in physics (units) and economics.
+ */
+const usesNormalizationBank = (subject: string, topic: string): boolean => {
+  const context = `${subject} ${topic}`;
+  if (/\bdbms\b|database|sql/i.test(context)) return true;
+  return /normaliz|normal form/i.test(topic) && /computer|information|data|software/i.test(context);
+};
 
 export function demoBankFor(subject: string, topic: string): DemoQuestion[] {
-  if (isNormalizationTopic(subject, topic)) return DBMS_NORMALIZATION_BANK;
+  if (usesNormalizationBank(subject, topic)) return DBMS_NORMALIZATION_BANK;
 
-  return GENERIC_TEMPLATES.map((template, index) => ({
+  const slug =
+    topic
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 24) || 'topic';
+
+  const fill = (value: string): string =>
+    value.split('{topic}').join(topic).split('{subject}').join(subject);
+
+  return UNIVERSAL_TEMPLATES.map((template, index) => ({
     ...template,
-    id: `generic-${index + 1}-${topic.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 24)}`,
-    text:
-      index === 0
-        ? `In your own words, what is ${topic}, and why does it matter in ${subject}?`
-        : index === 1
-          ? `Walk me through how ${topic} works, using a small example.`
-          : `What is a common mistake students make with ${topic}, and how would you avoid it?`,
+    id: `universal-${index + 1}-${slug}`,
+    text: fill(template.text),
+    explanation: fill(template.explanation),
+    hints: template.hints.map(fill),
   }));
 }
 

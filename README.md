@@ -4,6 +4,8 @@
 
 VoiceStudy is a voice-first AI learning and understanding-assessment platform for students in India. A student picks a topic, answers questions **out loud**, and gets a concept-level picture of what they actually understand — not how long they studied.
 
+Any subject and any topic work: type **Physics → Projectile motion**, **Economics → Demand and supply**, **Biology → Photosynthesis**, **History → Indian independence movement**, or keep the DBMS Normalization demo. The subject field is free text with optional suggestions; nothing is limited to a preset list.
+
 - **Frontend:** React 18 + Vite + TypeScript + Tailwind CSS
 - **Backend:** Node.js + Express + TypeScript
 - **AI:** Google Gemini (server-side, structured JSON output)
@@ -34,7 +36,7 @@ VoiceStudy is a voice-first AI learning and understanding-assessment platform fo
 The complete journey the MVP is built around:
 
 1. Open the app → **Start learning** (or “Try DBMS Normalization”).
-2. Study setup is pre-filled with **Database Management Systems → Normalization → Undergraduate → English**. Press **Start voice assessment**.
+2. Study setup opens prefilled from your last session; the demo entry point presets **Database Management Systems → Normalization → Undergraduate → English**. Type any other subject and topic if you prefer. Press **Start voice assessment**.
 3. The tutor asks one question at a time (for example: *“In your own words, what is database normalization, and what problem does it solve?”*).
 4. Answer by microphone — or press **Type instead** and type, which is fully supported.
 5. **Submit answer**. The backend returns a structured evaluation: score, correctness, concepts understood/missing, misconception, a plain-language explanation, encouragement and an adaptive follow-up question.
@@ -159,13 +161,17 @@ The server chooses the engine per request based on `GEMINI_API_KEY`:
 
 | Situation | Behaviour |
 | --- | --- |
-| No `GEMINI_API_KEY` | **DEMO MODE.** Deterministic sample questions and rule-based evaluations from a curated DBMS Normalization bank. Every response has `demoMode: true` and a `notice`; the UI shows a permanent demo banner. |
+| No `GEMINI_API_KEY` | **DEMO MODE.** Deterministic sample questions and rule-based evaluations from a curated DBMS Normalization bank or the universal templates for any other subject/topic. Every response has `demoMode: true` and a `notice`; the UI shows a permanent demo banner. |
 | Valid key | Gemini generates the question/evaluation/hint/report, validated with zod before it is returned. |
 | Key set but Gemini fails (network, quota, invalid key, malformed JSON) | The request falls back to the demo engine, with `demoMode: true` and a notice naming the failure. The UI shows this notice instead of pretending it was AI. |
 
 Demo evaluations are **not** AI evaluations. They match concept groups by keyword/idea patterns and adjust score by answer length, examples and detected misconceptions. They exist so the product can be demonstrated reliably and offline.
 
-The demo question bank contains eight DBMS Normalization questions (purpose/redundancy/anomalies, functional dependencies, 2NF and partial dependencies, 3NF and transitive dependencies, 3NF vs BCNF, denormalization trade-offs, decomposition, lossless join/dependency preservation), plus a targeted-revision variant about update anomalies. Unknown subjects/topics get generic question templates so demo mode still works.
+The demo question bank contains eight DBMS Normalization questions (purpose/redundancy/anomalies, functional dependencies, 2NF and partial dependencies, 3NF and transitive dependencies, 3NF vs BCNF, denormalization trade-offs, decomposition, lossless join/dependency preservation), plus a targeted-revision variant about update anomalies. That bank is used only when the subject/topic is genuinely database-related (`DBMS`, `database`, `SQL`, or normalization in a computing/data context).
+
+Every other subject and topic gets eight **universal question patterns** filled with the student's own subject and topic: definition and purpose, own-word explanation, step-by-step process, applied example, common mistake, comparison, limitation or edge case, and diagnosing a student who memorised without understanding. The patterns do not depend on a fixed syllabus, so demo mode works for Physics, Economics, Biology, History, Accountancy and anything else a student types.
+
+Demo reports are still approximate: universal questions use generic concept labels (definition, purpose, example, reasoning, application), so use them as revision prompts rather than a precise mastery measure. Gemini mode generates subject-specific concepts.
 
 ---
 
@@ -430,7 +436,8 @@ Voice is the primary interaction, but never the only one.
 ## Features implemented
 
 - Landing page with product explanation, how-it-works, features, accessibility notes, demo-mode explanation and a pre-filled DBMS Normalization demo entry point.
-- Study setup with optional name, subject, free-text topic with suggestions, academic level, language (English/Hindi/Kannada), and focus-concept chips for targeted revision.
+- Study setup with optional name, free-text subject with suggestions (any subject is accepted), free-text topic with suggestions, academic level, language (English/Hindi/Kannada), and focus-concept chips for targeted revision.
+- Focus concepts are scoped to the report that produced them: changing the subject clears stale targeted-revision chips.
 - Conversational assessment screen: large mic, live listening indicator and interim transcript, AI-speaking indicator, question progress and concept/difficulty chips.
 - Voice controls: start/stop listening, repeat, hint, easier question, skip, interrupt TTS, hands-free auto-listen toggle, typed fallback.
 - Real Web Speech recognition with permission/`not-allowed`/`no-speech`/`audio-capture`/`network` error handling and language selection.
@@ -440,7 +447,7 @@ Voice is the primary interaction, but never the only one.
 - Session persistence in LocalStorage (config, attempts, report) and report regeneration on refresh.
 - Results dashboard: overall score, confidence, answer breakdown, topic-wise score, concept-level mastery bars, strengths, weaknesses, common mistakes, revision plan, answer-by-answer review, read-aloud.
 - Targeted revision session seeded from weak concepts.
-- Labelled DEMO MODE with a deterministic DBMS Normalization bank and rule-based evaluation; Gemini failure falls back to it transparently.
+- Labelled DEMO MODE with a deterministic DBMS Normalization bank, universal question patterns for any other subject/topic, and rule-based evaluation; Gemini failure falls back to it transparently.
 - Request validation, JSON error handling, accessible loading/error/empty states, and server-side API key handling.
 - Production build served by Express (`npm run build && npm start`).
 
@@ -452,7 +459,7 @@ Voice is the primary interaction, but never the only one.
 - **Demo mode is rule-based, not AI.** Its scoring is keyword/idea matching with length and misconception adjustments. It is English-only; non-English demo sessions say so in the notice. It is not a substitute for the Gemini path.
 - Speech recognition depends on the browser and usually on a network service. Mixed-language (code-switching) recognition is not supported; Hindi/Kannada accuracy varies by browser, accent and microphone. The UI does not claim perfect accuracy and always offers typing.
 - Hindi/Kannada **interface** copy remains English; questions/feedback are only translated in Gemini mode. Demo content is English.
-- The demo bank covers DBMS Normalization in depth; other topics fall back to generic question templates in demo mode.
+- The demo bank covers DBMS Normalization in depth; other subjects use eight universal question patterns with generic concept labels. Universal demo scoring is keyword/idea matching, not subject-specific understanding.
 - Sessions live in LocalStorage only: no accounts, no database, no cross-device history, and clearing browser data deletes sessions. The backend is stateless.
 - No authentication, rate limiting, or multi-tenant isolation — this is a local hackathon MVP, not a production service.
 - Sessions default to at most **6 questions**; the report is only as reliable as that short sample (confidence is labelled accordingly).
@@ -467,10 +474,13 @@ Voice is the primary interaction, but never the only one.
 - `npm run build` — Vite production build succeeds.
 - `npm run dev` — API and Vite start; `/api/health` works directly and through the Vite proxy.
 - API journey: DBMS Normalization start → 5–6 adaptive evaluations → hint → easier question → report → targeted revision start (with weak concepts).
+- Universal journey: **Physics → Projectile motion** start → 6 adaptive universal evaluations (difficulty rose easy → medium → hard) → hint → easier question → report → targeted revision; **Economics → Demand and supply** start/evaluate; **Biology → Photosynthesis** weak answer → report → targeted question on the missing concept; clarification still triggers on a one-word answer.
+- Routing regressions: `Database Management Systems / Normalization` still returns `dbms-norm-1`, while `Physics / Normalization of units` returns a universal question instead of the DBMS bank.
 - Validation: malformed start request → `400` with field-level issues; unknown API route → `404`; empty report history → `400`.
 - Demo fallback: a server configured with a dummy key and an unreachable Gemini base returns labelled demo content instead of failing.
 - Clarification: a one-word answer returns `clarificationNeeded: true` with a clarify question.
 - Browser walkthrough (Chrome): home → pre-filled setup → assessment → typed answer → 100/100 evaluation → next question → partial answer (73/100, missing concept detected) → report → targeted revision with focus chips → new update-anomaly question. Keyboard shortcut `H` fetched and displayed a hint. No console errors.
+- Browser walkthrough (custom subject): `/setup` → replaced the subject with **Economics** and topic with **Demand and supply** → stale DBMS focus chips cleared → assessment asked the universal definition question for that topic.
 - Production server: `npm run build && npm start` serves the SPA, deep links (`/results/:id`) and hashed assets with correct content types.
 
 Not tested: real microphone capture and real Gemini responses (no microphone access and no API key in the build environment). See the limitations above.
